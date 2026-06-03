@@ -1,7 +1,9 @@
 const asyncHandler = require("express-async-handler");
 const { generateToken } = require("../utils");
 const bcrypt = require("bcrypt");
-const User = require('../model/userModel')
+const User = require('../model/userModel');
+const Expense = require("../model/expenseModel");
+const Notification = require("../model/notificationModel");
 
 const registerUser = asyncHandler(async (req, res) => {
   const { name, email, password } = req.body;
@@ -35,6 +37,14 @@ const registerUser = asyncHandler(async (req, res) => {
     expires: new Date(Date.now() + 1000 * 86400 * 7), // 7 days
     secure: true,
   });
+
+  // Do this after the notification controller and all has been created.
+  await Notification.create({
+    user: user._id,
+    type: "user",
+    message: "Registration successfull!",
+    metadata: {userId: user._id}
+  })
 
   res.status(201).json({
     _id: user._id,
@@ -71,6 +81,14 @@ const loginUser = asyncHandler(async (req, res) => {
     expires: new Date(Date.now() + 1000 * 86400 * 7), // 7 days
     secure: true,
   });
+
+  await Notification.create({
+    user: user._id,
+    type: "user",
+    message: "Login successfull!",
+    metadata: {userId: user._id}
+  })
+
 
   res.status(200).json({
     _id: user._id,
@@ -112,16 +130,27 @@ const updateUser = asyncHandler(async (req, res) => {
         return res.status(404).json({msg: 'User NOT found!'})
     }
 
+    await Notification.create({
+    user: user._id,
+    type: "user",
+    message: "User profile updated successfull!",
+    metadata: {userId: user._id}
+  })
+
+
     res.status(200).json({user: updatedUser})
 });
 
 const deleteUser = asyncHandler(async (req, res) => {
-    const user = await findById(req.user._id)
+    const user = await User.findById(req.user._id)
 
     if (!user) {
         return res.status(404).json({msg: 'User NOT found'})
     }
 
+    await Expense.deleteMany({user: req.user._Id})
+    await Notification.deleteMany({user: req.user._Id})
+    
     await user.deleteOne()
 
     res.cookie("token", " ",{
@@ -145,4 +174,33 @@ const logoutUser = asyncHandler(async (req, res) => {
     res.status(200).json({msg: 'User logged out successfully!'})
 })
 
-module.exports = {registerUser, loginUser, getUser, updateUser, deleteUser, logoutUser}
+const allUsers = asyncHandler(async (req, res) => {
+  const users = await User.find().select("-password").lean()
+
+  if (!users) {
+    return res.status(400).json({msg: 'No user created yet.'})
+  }
+
+  return res.status(200).json({
+    msg: 'Users list',
+    data: users
+  })
+})
+
+const getUserById = asyncHandler(async (req, res) => {
+  const userId = req.params.id
+
+  const user = await User.findById(userId).select("-password").lean();
+
+  if (!user) {
+    return res.status(404).json({msg: 'User not found'})
+  }
+
+  return res.status(200).json({
+    msg: `User with id (${userId}) details`,
+    data: user
+  })
+})
+
+
+module.exports = {registerUser, loginUser, getUser, updateUser, deleteUser, logoutUser, allUsers, getUserById}

@@ -1,36 +1,30 @@
 const asyncHandler = require("express-async-handler");
 const jwt = require('jsonwebtoken')
 const JWT_SECRET = process.env.JWT_SECRET
+const User = require('../model/userModel')
 
 const protectUser = asyncHandler(async (req, res, next) => {
-    let token;
+    const token = req.cookies.token
 
-    if (req.headers.authorization && req.headers.authorization.startsWith("Bearer") || req.cookies.token) {
-        try {
-            token = req.headers.authorization.split(" ")[1] || req.cookies.token
+   if (!token) {
+    return res.status(401).json({msg: 'Unauthorized, no token provided!'})
+   }
 
-            if (!token) {
-                return res.status(401).json({msg: 'Unauthorized, no token provided!'})
-            }
+   try {
+    const decoded = jwt.verify(token, JWT_SECRET)
 
-            const decoded = jwt.verify(token, JWT_SECRET)
-            req.userId = decoded.id
+    const user = await User.findById(decoded.id).select("-password").lean()
 
-            const foundUser = await User.findById(decoded.id).select("-password").lean()
-
-            if (!foundUser) {
-                return res.status(401).json({msg: 'Unauthorized, user not found!'})
-            }
-
-            req.user = foundUser
-            next()
-        } catch (error) {
-            console.error(error)
-            return res.status(401).json({msg: 'Unauthorized, invalid token!'})
-        }
-    } else {
-        return res.status(401).json({msg: 'Unauthorized, no token provided!'})
+    if (!user) {
+        return res.status(401).json({msg: 'Unahorized, user not found!'})
     }
+
+    req.userId = user._id
+    req.user = user
+    next()
+   } catch (error) {
+    return res.status(401).json({msg: 'Unauthorized, invalid token!'})
+   }
 })
 
 module.exports = {protectUser}
