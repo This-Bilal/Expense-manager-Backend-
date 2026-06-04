@@ -16,7 +16,7 @@ const protectUser = asyncHandler(async (req, res, next) => {
     const user = await User.findById(decoded.id).select("-password").lean()
 
     if (!user) {
-        return res.status(401).json({msg: 'Unahorized, user not found!'})
+        return res.status(401).json({msg: 'Unauthorized, user not found!'})
     }
 
     req.userId = user._id

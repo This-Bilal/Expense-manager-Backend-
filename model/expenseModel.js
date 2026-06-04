@@ -11,7 +11,7 @@ const expenseSchema = new mongoose.Schema(
     type: {
       type: String,
       require: [true, "Type is required!"],
-      email: ["income", "expense"],
+      trim: true,
       enum: ["income", "expense"],
     },
     amount: {
